@@ -95,7 +95,8 @@ final class CallLibrary {
         if let twilio = TwilioClient(config: config) {
             isRefreshing = true
             do {
-                merge(try await twilio.recordings())
+                let recordings = try await twilio.recordings()
+                merge(recordings)
                 banner = nil
             } catch {
                 banner = "Couldn't check Twilio for new recordings: \(error.localizedDescription)"
@@ -201,7 +202,7 @@ final class CallLibrary {
     private func runSteps(_ id: String, config: AppConfig) async throws {
         guard var call = record(id) else { return }
         let twilio = TwilioClient(config: config)
-        let audioURL = audioURL(for: id)
+        let localAudio = audioURL(for: id)
 
         // 1. Copy the recording from Twilio to the phone.
         if !hasAudio(id) && !call.deletedFromTwilio {
@@ -211,7 +212,7 @@ final class CallLibrary {
                 $0.progress = nil
             }
             try FileManager.default.createDirectory(at: Self.audioDirectory, withIntermediateDirectories: true)
-            try await twilio.download(id, to: audioURL)
+            try await twilio.download(id, to: localAudio)
         }
 
         // 2. Transcribe.
@@ -225,7 +226,7 @@ final class CallLibrary {
             let engineName: String
             switch config.engine {
             case .onDevice:
-                text = try await OnDeviceTranscriber.transcribe(fileURL: audioURL, languageID: config.language) { fraction in
+                text = try await OnDeviceTranscriber.transcribe(fileURL: localAudio, languageID: config.language) { fraction in
                     Task { @MainActor in
                         CallLibrary.shared.update(id) { $0.progress = fraction }
                     }
@@ -234,7 +235,7 @@ final class CallLibrary {
             case .gemini:
                 guard !config.geminiKey.isEmpty else { throw PipelineError.geminiNotSetUp }
                 text = try await GeminiTranscriber(apiKey: config.geminiKey, model: config.geminiModel)
-                    .transcribe(audioURL: audioURL, context: call.label)
+                    .transcribe(audioURL: localAudio, context: call.label)
                 engineName = "Gemini (\(config.geminiModel))"
             }
             let transcript = text.isEmpty ? "(No speech was detected in this recording.)" : text
@@ -263,7 +264,7 @@ final class CallLibrary {
 
             if call.driveAudioID == nil && hasAudio(id) {
                 let audioID = try await drive.upload(
-                    Data(contentsOf: audioURL),
+                    Data(contentsOf: localAudio),
                     name: "\(baseName).mp3",
                     contentType: "audio/mpeg",
                     convertTo: nil,

@@ -24,10 +24,10 @@ struct AudioPlayerView: View {
                 .foregroundStyle(.tint)
                 .accessibilityLabel(isPlaying ? "Pause" : "Play")
 
-                Slider(value: $position, in: 0...max(player?.duration ?? 1, 1)) { editing in
+                Slider(value: $position, in: 0...max(player?.duration ?? 1, 1), onEditingChanged: { editing in
                     isScrubbing = editing
                     if !editing { player?.currentTime = position }
-                }
+                })
             }
             HStack {
                 Text(OnDeviceTranscriber.timestamp(position))

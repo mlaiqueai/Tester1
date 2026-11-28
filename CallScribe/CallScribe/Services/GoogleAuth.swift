@@ -141,7 +141,7 @@ final class GoogleAuth: NSObject {
         var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Form.encode(params)
+        request.httpBody = FormEncoding.encode(params)
         let (data, _) = try await URLSession.shared.data(checking: request)
         return try JSONDecoder().decode(TokenResponse.self, from: data)
     }

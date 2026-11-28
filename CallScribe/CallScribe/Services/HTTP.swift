@@ -39,17 +39,17 @@ enum HTTPError: LocalizedError {
 
 extension URLSession {
     func data(checking request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await data(for: request)
+        let (data, response) = try await self.data(for: request)
         return (data, try HTTPError.check(response, data))
     }
 
     func upload(checking request: URLRequest, from body: Data) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await upload(for: request, from: body)
+        let (data, response) = try await self.upload(for: request, from: body)
         return (data, try HTTPError.check(response, data))
     }
 }
 
-enum Form {
+enum FormEncoding {
     private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
@@ -72,7 +72,7 @@ enum Form {
 
 /// Builds a URL with a strictly percent-encoded query string.
 func makeURL(_ base: String, _ query: [String: String] = [:]) -> URL {
-    URL(string: query.isEmpty ? base : "\(base)?\(Form.string(query))")!
+    URL(string: query.isEmpty ? base : "\(base)?\(FormEncoding.string(query))")!
 }
 
 /// Makes sure a checked continuation is resumed exactly once.
