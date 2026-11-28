@@ -10,3 +10,4 @@ rclone.conf
 .env
 __pycache__/
 out/
+!CallScribe/**/*.json

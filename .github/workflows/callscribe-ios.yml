@@ -1,0 +1,70 @@
+name: CallScribe iOS build
+
+# Compiles the iPhone app on a GitHub-hosted Mac (free for public repos) so
+# every change is checked, and keeps CallScribe/CallScribe.xcodeproj in sync
+# with CallScribe/project.yml so you can open it straight in Xcode.
+on:
+  push:
+    paths: ["CallScribe/**", ".github/workflows/callscribe-ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit the regenerated Xcode project
+
+concurrency:
+  group: callscribe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: CallScribe
+        run: xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        working-directory: CallScribe
+        run: |
+          xcodebuild -version
+          set +e
+          xcodebuild -project CallScribe.xcodeproj -scheme CallScribe -configuration Debug \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          status=$?
+          set -e
+          # Surface compiler errors as annotations (10 per level per step).
+          grep -E ': error: ' build.log | sed "s#$GITHUB_WORKSPACE/##" | sort -u > errors.txt || true
+          n=0
+          while IFS= read -r line; do
+            n=$((n+1))
+            level=error; [ $n -gt 10 ] && level=warning; [ $n -gt 20 ] && level=notice; [ $n -gt 30 ] && break
+            if [[ $line =~ ^([^:]+):([0-9]+):([0-9]+):\ error:\ (.*)$ ]]; then
+              echo "::$level file=${BASH_REMATCH[1]},line=${BASH_REMATCH[2]},col=${BASH_REMATCH[3]}::${BASH_REMATCH[4]}"
+            else
+              echo "::$level::$line"
+            fi
+          done < errors.txt
+          tail -n 40 build.log
+          exit $status
+
+      - name: Commit regenerated Xcode project
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CallScribe/CallScribe.xcodeproj
+          if git diff --cached --quiet; then
+            echo "Xcode project already up to date."
+            exit 0
+          fi
+          git commit -m "Regenerate CallScribe.xcodeproj from project.yml"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

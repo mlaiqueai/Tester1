@@ -88,3 +88,11 @@ exists. Tick **force** to rebuild.
   (full episodes read at ~140 words/min, so ~850 words ≈ 6 min)
 - **Voices / pace:** `EDGE_VOICE_A`, `EDGE_VOICE_B`, `EDGE_RATE` env vars for `generate_audio.py`
 - **Curriculum:** `data/curriculum.json` (to repeat or skip a lesson, edit `data/lessons_taught.csv`)
+
+---
+
+## Also in this repo: CallScribe (iPhone call recorder)
+
+An iPhone app that records your phone calls, transcribes them and saves the
+audio plus a Google Doc transcript to Google Drive. See
+[`CallScribe/README.md`](CallScribe/README.md).
